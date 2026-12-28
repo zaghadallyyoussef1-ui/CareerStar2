@@ -7,24 +7,36 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Download Godot 4.3
+        run: |
+          curl -L -o godot.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_macos.universal.zip
+          unzip -q godot.zip
+          curl -L -o templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          unzip -q templates.tpz -d templates_tmp
+          cp -r templates_tmp/templates/* "$HOME/Library/Application Support/Godot/export_templates/4.3.stable/"
 
-      - name: Generate Xcode Project
-        run: xcodegen generate
+      - name: Export iOS Project
+        run: |
+          sed -i '' 's/app_store_team_id=".*"/app_store_team_id=""/' export_presets.cfg
+          mkdir -p build
+          ./Godot.app/Contents/MacOS/Godot --headless --export-release "iOS" build/CareerStar.zip
+          mkdir -p build/ios
+          unzip -q build/CareerStar.zip -d build/ios
+          ls -R build/ios | head -n 50
 
       - name: Build IPA
         run: |
-          APP_NAME=$(grep -m1 '^name:' project.yml | sed 's/name:[[:space:]]*//' | tr -d '"')
-          echo "App: $APP_NAME"
-          mkdir -p build
-          xcodebuild -project "$APP_NAME.xcodeproj" \
-            -scheme "$APP_NAME" \
+          PROJECT=$(find build/ios -name "*.xcodeproj" | head -n 1)
+          SCHEME=$(basename "$PROJECT" .xcodeproj)
+          echo "Project: $PROJECT / Scheme: $SCHEME"
+          xcodebuild -project "$PROJECT" \
+            -scheme "$SCHEME" \
             -sdk iphoneos \
             -configuration Release \
             -destination "generic/platform=iOS" \
@@ -32,14 +44,15 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
-          APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -name "$APP_NAME.app" | head -n 1)
+          APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -name "*.app" | head -n 1)
           mkdir -p Payload
           cp -r "$APP_PATH" Payload/
-          zip -r "$APP_NAME.ipa" Payload
-          mv "$APP_NAME.ipa" build/
+          zip -r CareerStar.ipa Payload
+          mkdir -p build/out
+          mv CareerStar.ipa build/out/
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: IPA
-          path: build/*.ipa
+          name: CareerStar-IPA
+          path: build/out/CareerStar.ipa
