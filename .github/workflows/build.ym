@@ -1,0 +1,48 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-ios:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          curl -L -o godot.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_macos.universal.zip
+          unzip godot.zip
+          curl -L -o templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir -p ~/Library/Application\ Support/Godot/export_templates/4.3.stable
+          unzip templates.tpz -d templates
+          cp -r templates/templates/* ~/Library/Application\ Support/Godot/export_templates/4.3.stable/
+
+      - name: Export iOS project
+        run: |
+          mkdir -p build/ios
+          ./Godot.app/Contents/MacOS/Godot --headless --export-release "iOS" build/ios/CareerStar.ipa || true
+          ls -R build
+
+      - name: Build unsigned app
+        run: |
+          PROJECT=$(find build -name "*.xcodeproj" | head -1)
+          echo "Project: $PROJECT"
+          SCHEME=$(xcodebuild -list -project "$PROJECT" | sed -n '/Schemes:/,$p' | tail -n +2 | head -1 | xargs)
+          echo "Scheme: $SCHEME"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SYMROOT=$PWD/build/xcode build
+
+      - name: Package IPA
+        run: |
+          APP=$(find build/xcode -name "*.app" | head -1)
+          echo "App: $APP"
+          mkdir -p Payload
+          cp -r "$APP" Payload/
+          zip -r CareerStar.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CareerStar-IPA
+          path: CareerStar.ipa
