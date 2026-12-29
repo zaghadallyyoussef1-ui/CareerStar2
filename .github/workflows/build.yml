@@ -23,7 +23,7 @@ jobs:
 
       - name: Export iOS Project
         run: |
-          sed -i '' 's/app_store_team_id=".*"/app_store_team_id=""/' export_presets.cfg
+    
           mkdir -p build
           ./Godot.app/Contents/MacOS/Godot --headless --export-release "iOS" build/CareerStar.zip
           mkdir -p build/ios
