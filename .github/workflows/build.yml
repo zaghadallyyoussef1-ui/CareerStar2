@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: macos-latest
     steps:
-      - name: Checkout
+      - name: Checkin
         uses: actions/checkout@v4
 
       - name: Download Godot 4.3
