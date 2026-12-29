@@ -3,6 +3,7 @@ config_version=5
 [application]
 
 config/name="Career Star"
+config/icon="res://icon.svg"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 
